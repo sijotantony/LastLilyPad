@@ -17,6 +17,24 @@ Practice on the first pad for as long as you want. The charge bar fills and drai
 
 After the first jump, watch the sinking timer. Pads move faster, shrink, and give you less time as you progress. If you miss or wait too long, hold to retry. Leaving the game pauses a run. Tap to resume, then charge again.
 
+## Obstacles in version 1.1
+
+The first two jumps give you room to practise. After that, watch the next pad and the landing ring. The ring predicts safety at touchdown, so a crocodile can still be in view when the jump becomes safe.
+
+| Obstacle | How to cross |
+| --- | --- |
+| Thorn rim | Aim inside the coral circle. Landing on the outer leaves costs the run. |
+| Crocodile | Keep holding while the warning is red. Release on white or gold, even if the charge bar is draining. |
+| Cracked pad | The orange pad sinks in 1.5 to 1.8 seconds. Start charging as soon as you land. |
+| Rapids | The turquoise pad sweeps sideways. Follow the dotted arc as the frog adjusts its aim. |
+| Whirlpool | The safe circle on the purple pad expands and contracts. Aim for the centre. |
+
+| Thorns | Crocodile | Whirlpool |
+| --- | --- | --- |
+| ![Thorn rim](Previews/thorns.png) | ![Crocodile crossing](Previews/croc.png) | ![Whirlpool landing](Previews/whirlpool.png) |
+
+Every third hazard landing in a run gives one extra pearl. Four new daily challenges bring the total to nine. Clear 15 hazards, dodge three crocodiles, make five Perfect hazard landings, or clear eight hazards in one run. Each goal awards five pearls once per day.
+
 ## Score and unlocks
 
 A normal landing gives 10 points and breaks the streak. A Perfect landing gives 25 points multiplied by the current combo. Three Perfect landings in a row earn 25, 50, and 75 points.
@@ -53,7 +71,7 @@ python .\Sync.py
 Copy-Item .\TheLastLilyPad-debug.apk ..\TheLastLilyPad-debug.apk
 ```
 
-The tests simulate jumps, sinking, missed landings, combos, shop purchases, and daily resets. The build signs and verifies a local debug APK. Keep the signing key in out/debug.keystore private.
+The tests simulate 1,920 predicted jumps over 24 routes, hazard collisions, sinking, missed landings, combos, shop purchases, and daily resets. The build signs and verifies a local debug APK. Keep the signing key in out/debug.keystore private.
 
 ## Unity Android development build
 
@@ -64,3 +82,4 @@ Both versions use `com.sijot.thelastlilypad`. Android requires matching signatur
 ## License
 
 Original game code, artwork, and audio are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). Unity and third-party components retain their own licenses. The game comes without warranty to the extent permitted by law. When distributing builds, include the license and make the corresponding source available under section 6 of the GPL.
+

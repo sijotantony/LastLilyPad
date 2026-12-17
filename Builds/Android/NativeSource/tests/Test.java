@@ -47,10 +47,18 @@ class Test extends Pond {
         for(int i=0;i<120;i++){
             t.down(360,790);
             int f=0;
-            while(f++<200){t.step();if(t.error()<.29f)break;}
+            while(f++<200){
+                t.step();
+                if(i==4&&f==58)t.shot("croc");
+                if(t.error()<.31f&&!t.badLanding(t.error(),t.duration))break;
+            }
+            if(!t.charging||t.badLanding(t.error(),t.duration))throw new AssertionError("No opening at "+i);
+            if(i==2)t.shot("thorns");
+            if(i==6)t.shot("cracked");if(i==7)t.shot("rapids");
+            if(i==9)t.shot("whirlpool");
             check(t.charging);
             if(i==0)t.shot("aim");
-            if(i==2){t.pause();t.step();check(t.state==5);t.down(360,458);t.down(360,458);while(t.error()>.31f||t.held<4)t.step();}
+            if(i==1){t.pause();t.step();check(t.state==5);t.down(360,458);t.down(360,458);for(int wait=0;wait<100&&(t.error()>.31f||t.held<4);wait++)t.step();}
             float e=t.error();
             t.up();
             while(t.state==2){
@@ -64,7 +72,7 @@ class Test extends Pond {
         System.out.println("Hops "+t.pad+" perfect "+t.perfect+" score "+t.score);
         for(int i=0;i<300;i++)t.step();
         check(t.sank&&t.state==4);
-        t.down(533,1170);check(t.panel==2);t.shot("daily");t.down(550,100);
+        t.down(533,1170);check(t.panel==2);t.shot("daily");for(int goal=5;goal<9;goal++)check(t.data[t.slotFor(goal)]==t.targets[goal]);t.down(550,100);
         t.down(150,1160);t.down(536,326);t.down(350,1050);check(t.data[3]==1);
         t.down(147,1150);t.shot("shop");t.down(560,90);
         t.calendar(20261218);check(t.data[5]==0&&t.data[3]==1);
@@ -76,11 +84,11 @@ class Test extends Pond {
             for(int i=0;i<80;i++){
                 t.down(330,390);
                 int limit=t.lifetime();
-                for(int j=0;j<100;j++){
+                for(int j=0;j<185;j++){
                     t.step();
-                    if(t.error()<(i%2==0?.31f:.78f))break;
+                    if(t.error()<(i%2==0?.31f:.78f)&&!t.badLanding(t.error(),t.duration))break;
                 }
-                check(t.error()<.8f&&t.rest<limit);
+                if(t.error()>=.8f||t.rest>=limit||t.badLanding(t.error(),t.duration))throw new AssertionError("Route "+route+" pad "+i+" hazard "+t.hazard(i+1));
                 boolean center=t.error()<=.31f;
                 int previousScore=t.score,oldCombo=t.combo;
                 t.up();while(t.state==2)t.step();
@@ -90,6 +98,22 @@ class Test extends Pond {
                 jumps++;
             }
         }
+        int mask=0;
+        for(int i=2;i<10;i++){
+            t.begin();t.pad=i;t.fx=t.px(i,t.tick);t.fz=t.pz(i);t.down(300,600);
+            int kind=t.hazard(i+1);mask|=1<<kind;
+            if(t.hazard(i)==3){
+                int life=t.lifetime();for(int j=0;j<life;j++)t.step();check(t.sank&&t.state==3);continue;
+            }
+            if(kind!=1&&kind!=2&&kind!=5)continue;
+            for(int j=0;j<90;j++){
+                t.step();
+                if(t.error()<t.radius(i+1)*.90f&&t.badLanding(t.error(),t.duration))break;
+            }
+            check(t.badLanding(t.error(),t.duration));t.up();while(t.state==2)t.step();
+            check(t.state==3);System.out.println("Hazard hit: "+t.cause);
+        }
+        check(mask==63);
         System.out.println("24 routes, "+jumps+" predicted hops passed");
         System.out.println("Sinking, pause, shopping, rollover, restart and miss checks passed");
     }

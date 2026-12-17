@@ -7,13 +7,13 @@ public abstract class Pond {
     public abstract void sound(int id);
     // States: title, perched, jumping, splash, results, paused.
     public int state,tick,score,pad,combo,perfect,held,air,duration,rest,notice,panel;
-    public int[] data=new int[11]; // best, pearls, owned, skin, date, five goals, best combo
+    public int[] data=new int[15]; // Original saves use 0..10. Extra daily goals use 11..14.
     public boolean charging,dirty,sank;
     int previous,seed,attempt,selection;
     float fromX,fromZ,fromY,endX,endZ,offsetX,offsetZ;
     public float fx,fy,fz,cx,cz;
-    int[] targets={30,8,4,15,1000};
-    String[] goals={"Land 30 jumps","Hit 8 perfect landings","Reach a 4x combo","Cross 15 pads in one run","Score 1,000 in one run"};
+    int[] targets={30,8,4,15,1000,15,3,5,8};
+    String[] goals={"Land 30 jumps","Hit 8 perfect landings","Reach a 4x combo","Cross 15 pads in one run","Score 1,000 in one run","Clear 15 hazards","Dodge 3 crocodiles","Perfect 5 hazard landings","Clear 8 hazards in one run"};
     int[] colors={0x83da49,0xffb732,0x40d9ca,0xff8391,0xaf91fb,0xf3faf6};
     int[] price={0,8,15,25,40,65};
     String[] skins={"Sprout","Mango","Lagoon","Peach","Iris","Snow"};
@@ -24,33 +24,129 @@ public abstract class Pond {
     float cap(float v){return v>1?1:v<0?0:v;}
     float mix(float a,float b,float t){return a+(b-a)*t;}
     int code(int i){return ((i%1021)*137+seed*71+5111)%1021;}
+    // Hazard ids 1..5. Clock the crossing from touchdown, including time in flight.
+    int[] pattern={1,0,2,0,3,4,0,5,1,4,2,5,3,1,0};
+    String[] tips={"","Thorns   /   Aim inside the rim","Crocodile   /   Time your landing","Cracked   /   Jump again quickly","Rapids   /   Watch the drift","Whirlpool   /   Aim inside the ring"};
+    int cleared;
+    String cause="";
+    int hazard(int i){
+        if(i<3)return 0;
+        if(i<18)return pattern[i-3];
+        int slot=(i-18)%15;
+        return pattern[(slot+seed%15)%15];
+    }
+    int slotFor(int id){return id<5?id+5:id+6;}
+    int crossingTime(){return rest+(state==2||(state==5&&previous==2)?air:0);}
+    float crocX(int t){return (t-81)*.069f;}
+    boolean blocked(int t){float x=crocX(t);return x>=-1.46f&&x<=1.46f;}
+    float safeRadius(int i,int t){
+        int h=hazard(i);
+        if(h==1)return .52f;
+        if(h==5)return .57f+.17f*sin(t*.067f);
+        return radius(i)*.92f;
+    }
+    boolean badLanding(float d,int ahead){
+        return d>safeRadius(pad+1,tick+ahead)||
+            (hazard(pad+1)==2&&blocked(crossingTime()+ahead));
+    }
+    String guidance(){
+        if(hazard(pad+1)==2&&blocked(crossingTime()+duration))return "Croc crossing! Keep holding";
+        return "Aim for the next pad";
+    }
+    void clearedPad(int h,float d){
+        if(h==0)return;
+        cleared++;
+        if(cleared%3==0){data[1]++;sound(5);}
+        reward(5,data[11]+1);
+        if(h==2)reward(6,data[12]+1);
+        if(d<=.31f)reward(7,data[13]+1);
+        reward(8,cleared);
+    }
+    void hazardArt(int i,float x,float y,float z,float r){
+        int h=hazard(i);
+        if(h==0||i<pad||i>pad+3)return;
+        if(h==1){
+            ring(x,y+.019f,z,.51f,.044f,0xff8054);
+            for(int j=0;j<24;j+=2){
+                float u=x+r*.76f*cs[j],w=z+r*.76f*sn[j];
+                for(int k=0;k<24;k+=4){
+                    int c=k<12?0xba3145:0xff7045;
+                    v(u,y+.32f,w,c);
+                    v(u+.108f*cs[k],y+.01f,w+.108f*sn[k],c);
+                    v(u+.108f*cs[k+4],y+.01f,w+.108f*sn[k+4],c);
+                }
+            }
+        }else if(h==2&&i==pad+1){
+            int t=crossingTime();
+            float u=x+crocX(t);
+            if(t<=148){
+                ring(x,y+.03f,z,r*.91f,.055f,blocked(t+(charging?duration:state==2?duration-air:0))?0xff563b:0xa1fff1);
+                ell(u,y+.12f,z,.65f,.25f,.47f,0x235749);
+                for(int k=0;k<4;k++)ell(u-.55f-k*.18f,y+.07f,z,.28f,.15f-.024f*k,.31f-.064f*k,0x24624f);
+                ell(u+.52f,y+.17f,z,.57f,.18f,.31f,0x448c5d);
+                for(int k=-1;k<=1;k+=2){
+                    ell(u+.26f,y+.36f,z+k*.21f,.132f,.13f,.132f,0xfbf07a);
+                    ell(u+.28f,y+.45f,z+k*.22f,.05f,.064f,.06f,0x112d30);
+                    for(int q=0;q<4;q++)ell(u+.49f+q*.13f,y+.18f,z+k*.284f,.048f,.07f,.045f,0xfff7df);
+                }
+                for(int k=0;k<5;k++)ell(u-.11f-k*.18f,y+.34f-k*.027f,z,.08f,.12f,.08f,0x89ba57);
+            }
+        }else if(h==3){
+            for(int k=0;k<24;k+=6){
+                float u=x+.49f*cs[k+2],w=z+.49f*sn[k+2];
+                v(x,y+.02f,z,ink);v(u,y+.02f,w,ink);v(u+.08f*sn[k+2],y+.02f,w-.08f*cs[k+2],ink);
+                v(u,y+.02f,w,ink);v(x+r*cs[k],y+.02f,z+r*sn[k],ink);v(u+.09f*sn[k],y+.02f,w-.09f*cs[k],ink);
+            }
+        }else if(h==4){
+            for(int k=0;k<10;k++){
+                float drift=(tick*3+k*21)%140*.01f-.7f;
+                ell(x+drift,.041f,z+(k%2==0?1:-1)*(r+.09f+.057f*k),.21f,.014f,.022f,0xb6fbff);
+            }
+        }else if(h==5){
+            ring(x,y+.02f,z,safeRadius(i,tick),.048f,0xffae63);
+            for(int k=0;k<32;k++){
+                float a=tick*.067f+k*.33f,b=.5f+k*.033f;
+                ell(x+cos(a)*b,k<17?y+.032f:.046f,z+sin(a)*b,.064f,.023f,.064f,0x93dcff);
+            }
+        }
+    }
+
+
+
     float difficulty(){return cap(pad/32f);}
     float radius(int i){return i==0?1.39f:1.16f-.24f*cap(i/32f);}
     float px(int i,int t){
         if(i<=0)return 0;
+        if(hazard(i)==4)return 1.22f*sin(t*.046f+i*2);
         return .76f*sin(code(i)*.037f)+(.26f+.36f*cap(i/30f))*sin(t*(.019f+.01f*cap(i/40f))+i*2);
     }
     float pz(int i){return i*3.78f+(i==0?0:.53f*sin(code(i)*.073f));}
-    int lifetime(){return pad==0?999999:246-(int)(106*difficulty());}
+    int lifetime(){
+        if(pad==0)return 999999;
+        if(hazard(pad)==3)return 108-(int)(18*difficulty());
+        if(hazard(pad+1)==2)return 210;
+        return 246-(int)(106*difficulty());
+    }
     float height(int i){
         float h=.17f+.036f*sin(tick*.055f+i);
         if(i==pad&&state!=2&&pad>0)h-=.25f*cap((rest-lifetime()+42)/42f);
-        return h;
+        return i==pad&&rest<lifetime()&&h<.026f?.026f:h;
     }
     public void calendar(int day){
         data[2]|=1;
         if(data[4]==day)return;
-        data[4]=day;for(int i=5;i<=9;i++)data[i]=0;
+        data[4]=day;for(int i=0;i<9;i++)data[slotFor(i)]=0;
         dirty=true;
     }
     void reward(int id,int val){
-        int n=id+5;
+        int n=slotFor(id);
         if(data[n]>=targets[id]||data[n]>=val)return;
         data[n]=val;
         if(val>=targets[id]){data[n]=targets[id];data[1]+=5;toast="Daily goal     +5 pearls";notice=65;}
     }
     void begin(){
         seed=(data[4]%991+attempt++*37)%991;
+        cause="Missed the pad";cleared=0;
         pad=score=combo=perfect=rest=air=held=notice=0;
         fx=fz=cx=cz=offsetX=offsetZ=0;fy=height(0);
         charging=false;state=1;sank=false;
@@ -89,7 +185,7 @@ public abstract class Pond {
     void predict(){
         float length=1.05f+5.05f*charge();
         duration=26+(int)(length*3.5f);
-        float dx=mix(px(pad+1,tick),px(pad+1,tick+duration),.76f)-fx,dz=pz(pad+1)-fz;
+        float dx=mix(px(pad+1,tick),px(pad+1,tick+duration),hazard(pad+1)==4?.93f:.76f)-fx,dz=pz(pad+1)-fz;
         float s=length/root(dx*dx+dz*dz);
         endX=fx+dx*s;endZ=fz+dz*s;
     }
@@ -108,7 +204,13 @@ public abstract class Pond {
     }
     void land(){
         float d=error();
-        if(d>radius(pad+1)*.92f){splash(false);return;}
+        int h=hazard(pad+1);
+        if(badLanding(d,0)){
+            if(h==2&&blocked(crossingTime()))cause="Crocodile crossing";
+            else if(h==1&&d<=radius(pad+1))cause="Caught on thorns";
+            else if(h==5&&d<=radius(pad+1))cause="Pulled into the whirlpool";
+            splash(false);return;
+        }
         pad++;state=1;rest=0;air=0;
         offsetX=fx-px(pad,tick);offsetZ=fz-pz(pad);fy=height(pad);
         if(d<=.31f){
@@ -120,6 +222,7 @@ public abstract class Pond {
         if(pad%5==0){data[1]+=2;sound(5);}
         if(score>data[0])data[0]=score;
         if(combo>data[10])data[10]=combo;
+        clearedPad(h,d);
         reward(0,data[5]+1);reward(3,pad);reward(4,score);dirty=true;
     }
     public void step(){
@@ -273,12 +376,14 @@ public abstract class Pond {
             if(i==pad&&(state==3||state==4)&&sank)y=-.25f;
             if(y<0)continue;
             ring(x,.019f,z,r+.07f+.035f*sin(tick*.066f+i),.023f,0x76d4c1);
-            leaf(x,y,z,r,i==pad+1?0xb4dc52:0x6ac554,2+(i*5)%19);
+            int leafColor=hazard(i)==3?0xe59644:hazard(i)==4?0x71d6bc:hazard(i)==5?0x987ad9:i==pad+1?0xb4dc52:0x6ac554;
+            leaf(x,y,z,r,leafColor,2+(i*5)%19);
+            hazardArt(i,x,y,z,r);
             if(i==pad+1)ring(x,y+.014f,z,.276f,.042f,0xffed94);
         }
         if(state==1||state==0||state==5)ell(fx,fy+.023f,fz,.51f,.018f,.49f,0x408556);
         if(charging){
-            int color=error()<=.31f?0xffde57:error()<=radius(pad+1)*.92f?0xf3ffdf:0xff795d;
+            int color=badLanding(error(),duration)?0xff624a:error()<=.31f?0xffde57:0xf3ffdf;
             for(int i=1;i<13;i++){
                 float t=i/13f;
                 ell(mix(fx,endX,t),mix(fy,.17f,t)+6.3f*t*(1-t),mix(fz,endZ,t),.044f,.044f,.044f,color);
@@ -317,15 +422,15 @@ public abstract class Pond {
             boolean owned=(data[2]&(1<<selection))!=0;
             button(360,1050,446,owned?(data[3]==selection?"DONE":"EQUIP"):price[selection]>data[1]?"NEED "+(price[selection]-data[1])+" MORE":"BUY FOR "+price[selection],yellow);
         }else{
-            for(int i=0;i<5;i++){
-                int y=300+i*155,n=data[5+i];
-                rect(57,y-65,606,132,23,0x195257);
-                label(goals[i],360,y-25,25,cream);
+            for(int i=0;i<9;i++){
+                int y=267+i*100,n=data[slotFor(i)];
+                rect(57,y-45,606,89,18,0x195257);
+                label(goals[i],360,y-16,22,cream);
                 rect(89,y+15,355,15,7,ink);
                 if(n>0)rect(89,y+15,355f*n/targets[i],15,0,lime);
                 label(n>=targets[i]?"DONE  +5":n+" / "+targets[i],550,y+22,22,yellow);
             }
-            label("Earn 5 pearls per goal. Resets at midnight.",360,1110,24,cream);
+            label("Earn 5 pearls per goal. Resets at midnight.",360,1162,23,cream);
         }
     }
     public void hud(){
@@ -334,7 +439,7 @@ public abstract class Pond {
             rect(91,105,538,240,48,ink);
             label(state==0?"T H E   L A S T":"P O N D   R U N",360,167,29,lime);
             label(state==0?"Lily Pad":score+" pts",360,245,81,cream);
-            label(state==0?"BEST   "+data[0]:sank?"Your pad sank":"Missed the pad",360,311,24,yellow);
+            label(state==0?"BEST   "+data[0]:sank?(hazard(pad)==3?"Cracked pad broke":"Your pad sank"):cause,360,311,24,yellow);
             if(state==4){
                 rect(115,451,490,272,40,ink);
                 label(pad+" pads crossed",360,513,32,cream);
@@ -352,12 +457,19 @@ public abstract class Pond {
         label("PADS",360,89,19,lime);label(""+pad,360,131,38,cream);
         label("COMBO",558,89,19,lime);label(combo+"x",558,131,38,yellow);
         if(state==3){button(360,387,366,"SPLASH!",yellow);return;}
-        if(notice>0)button(360,258,444,toast,yellow);
+        if(notice>0)button(360,232,444,toast,yellow);
+        if(state==1&&hazard(pad+1)>0){
+            rect(49,289,622,59,26,ink);label(tips[hazard(pad+1)],360,318,23,cream);
+        }
+        if(state==1&&hazard(pad)==3){
+            rect(133,956,454,62,27,0x923d22);label("CRACKING!  Jump now",360,987,24,cream);
+        }
         rect(51,1056,618,151,36,ink);
         if(state==1){
             float e=charging?error():99;
-            int c=!charging?lime:e<=.31f?yellow:e<=radius(pad+1)*.92f?cream:0xff9773;
-            label(!charging?"Hold to charge":e<=.31f?"Perfect range! Release":e<=radius(pad+1)*.92f?"Release to jump":"Aim for the next pad",360,1094,26,c);
+            boolean risk=charging&&badLanding(e,duration);
+            int c=!charging?lime:risk?0xff9773:e<=.31f?yellow:cream;
+            label(!charging?"Hold to charge":risk?guidance():e<=.31f?"Perfect range! Release":"Release to jump",360,1094,26,c);
             rect(96,1134,528,21,10,0x2d6264);
             if(charging)rect(96,1134,528*charge(),21,0,c);
             if(pad==0)label("Release when the ring turns white or gold",360,1179,19,cream);
