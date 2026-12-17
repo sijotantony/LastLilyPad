@@ -1,0 +1,14 @@
+/Library/
+/Temp/
+/Logs/
+/Obj/
+/UserSettings/
+/.vs/
+*.csproj
+*.sln
+*.keystore
+*.jks
+*.idsig
+/Builds/Android/NativeSource/out/
+/Builds/Android/NativeSource/*.apk
+/Builds/Android/NativeSource/tests/classes/
